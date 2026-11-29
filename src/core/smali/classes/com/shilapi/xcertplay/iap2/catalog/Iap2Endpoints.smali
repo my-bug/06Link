@@ -659,7 +659,7 @@
     sget-object v21, Lcom/shilapi/xcertplay/iap2/catalog/Iap2WireType;->GROUP:Lcom/shilapi/xcertplay/iap2/catalog/Iap2WireType;
 
     .line 100
-    new-array v1, v13, [Lcom/shilapi/xcertplay/iap2/catalog/Iap2FieldSpec;
+    new-array v1, v12, [Lcom/shilapi/xcertplay/iap2/catalog/Iap2FieldSpec;
 
     sget-object v3, Lcom/shilapi/xcertplay/iap2/catalog/Iap2WireType;->U16:Lcom/shilapi/xcertplay/iap2/catalog/Iap2WireType;
 
@@ -742,6 +742,18 @@
     move-result-object v1
 
     aput-object v1, v23, v19
+
+    sget-object v3, Lcom/shilapi/xcertplay/iap2/catalog/Iap2WireType;->VOID:Lcom/shilapi/xcertplay/iap2/catalog/Iap2WireType;
+
+    const/4 v1, 0x5
+
+    const-string v2, "isEnabled"
+
+    invoke-static/range {v0 .. v8}, Lcom/shilapi/xcertplay/iap2/catalog/Iap2Endpoints;->field$default(Lcom/shilapi/xcertplay/iap2/catalog/Iap2Endpoints;ILjava/lang/String;Lcom/shilapi/xcertplay/iap2/catalog/Iap2WireType;ZZLjava/util/List;ILjava/lang/Object;)Lcom/shilapi/xcertplay/iap2/catalog/Iap2FieldSpec;
+
+    move-result-object v1
+
+    aput-object v1, v23, v13
 
     .line 99
     invoke-static/range {v23 .. v23}, Lkotlin/collections/CollectionsKt;->listOf([Ljava/lang/Object;)Ljava/util/List;

@@ -11,3 +11,7 @@ DiPlay 上游：[shihabal3amri/DiPlay](https://github.com/shihabal3amri/DiPlay)�
 CarPlay 认证材料、发布签名和密码由维护者在本地配置，不随仓库分发。
 
 连接与音频修复参考 DiPlay [#644](https://github.com/shihabal3amri/DiPlay/pull/644)、[#962](https://github.com/shihabal3amri/DiPlay/pull/962)、[#1057](https://github.com/shihabal3amri/DiPlay/pull/1057)、[#618](https://github.com/shihabal3amri/DiPlay/pull/618)、[#1148](https://github.com/shihabal3amri/DiPlay/pull/1148) 与 [#972](https://github.com/shihabal3amri/DiPlay/pull/972)，分别适配为有线启动恢复、音频时钟与解码缓冲处理、麦克风分包及服务发现。保留 06Link 的 E01 硬件适配。
+
+CarPlay 空调协议移植自 [Tarmac 0.5.0](https://github.com/Altair571/tarmac/tree/v0.5.0)，其车辆状态与 OPACK 实现源自 LIVI。Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)。LIVI 采用 GPL-3.0-or-later，其[署名声明](src/main/assets/06link/LIVI-NOTICE.txt)随应用提供。
+
+CarPlay Ultra 的送风方向和车机设置字段另参考 [VoyahTune](https://github.com/nexron171/VoyahTune) 与 [linux-headunit](https://github.com/gautch29/linux-headunit) 的公开实现。

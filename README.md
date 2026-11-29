@@ -30,6 +30,7 @@
 | 导航与音乐卡片 | 将转向、路名、距离接入原厂路口卡片；音乐卡片显示歌曲、歌手、封面，以及音乐应用提供的歌词信息，可单独关闭。 |
 | 方向盘按键与 Siri | 支持上一首／下一首、播放／暂停、语音键唤起 Siri，各项接管可独立开启或关闭；Siri 使用车机麦克风。 |
 | 原车音频通道 | 音乐、导航、Siri、通话分别适配原车声道，支持播报期间的音量键调节与媒体混音处理。 |
+| CarPlay Ultra 原生空调 | 空调面板支持双区温度、风量、前挡除雾、后窗与后视镜联动加热和前排座椅加热。前排共用一组风向，可点选吹面、吹脚和吹风挡，组合随原车配置。「车机设置」按原车配置显示双区同步、ECO 和空气净化等选项。 |
 | 显示与视频 | 默认 60 帧，可手动选择 30 帧。流畅视频、MTK 低延迟和 E01 中控 60 Hz 输出默认开启。 |
 | 界面与日志 | 统一首页、设置、连接状态和弹窗样式；日志可直接查看、分页和清空，跨重启保留，总量限制在 1 MB 以内。 |
 
@@ -75,6 +76,8 @@
 | [xcertplay](https://github.com/shilapi/xcertplay) | DiPlay 的上游 CarPlay 接收器项目；06Link 继承相关协议实现，并参考其核心问题修复。 |
 | [DiAuto](https://github.com/shihabal3amri/DiAuto) | DiPlay 早期界面的设计来源，保留相应来源与许可声明。 |
 | [DiPlay-Preface](https://github.com/huangwits/DiPlay-Preface) | 原车蓝牙兼容流程的研究参考。 |
+| [Tarmac](https://github.com/Altair571/tarmac) | CarPlay 原生空调面板的通信实现来源。 |
+| [LIVI](https://github.com/f-io/LIVI) | 车辆状态协议实现来源。Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI) |
 | [Conscrypt](https://github.com/google/conscrypt) | 用于旧 Android 系统的加密实现支持。 |
 
 许可与第三方说明见 [LICENSE](LICENSE) 和 [NOTICE](NOTICE.md)。06Link 是独立社区适配项目；CarPlay 名称及相关商标归 Apple 所有。

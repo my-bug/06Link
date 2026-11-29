@@ -223,6 +223,10 @@
     .line 224
     invoke-virtual {p1, p0}, Lcom/shilapi/xcertplay/iap2/body/Iap2BodyBuilder;->void(I)Lcom/shilapi/xcertplay/iap2/body/Iap2BodyBuilder;
 
+    const/4 p0, 0x5
+
+    invoke-virtual {p1, p0}, Lcom/shilapi/xcertplay/iap2/body/Iap2BodyBuilder;->void(I)Lcom/shilapi/xcertplay/iap2/body/Iap2BodyBuilder;
+
     .line 225
     sget-object p0, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
 

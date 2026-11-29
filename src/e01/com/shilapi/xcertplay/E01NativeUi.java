@@ -308,6 +308,8 @@ public final class E01NativeUi extends android.view.ContextThemeWrapper {
             {"xcertplay · 协议实现","DiPlay 的上游项目，继承其 CarPlay 接收协议并参考核心修复。","https://github.com/shilapi/xcertplay"},
             {"DiAuto · 早期界面来源","DiPlay 早期界面的设计来源。","https://github.com/shihabal3amri/DiAuto"},
             {"DiPlay-Preface · 蓝牙适配参考","原车蓝牙兼容流程的研究参考。","https://github.com/huangwits/DiPlay-Preface"},
+            {"Tarmac · CarPlay 空调","原生空调面板的通信适配。","https://github.com/Altair571/tarmac"},
+            {"LIVI · 车辆状态协议","Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)","https://github.com/f-io/LIVI"},
             {"Conscrypt · 加密支持","为旧版 Android 提供加密实现。","https://github.com/google/conscrypt"}
         })valueRow(g,project[0],project[1],"查看",()->openProject(project[0],project[2]));
         section("许可与声明",null);
@@ -421,7 +423,7 @@ public final class E01NativeUi extends android.view.ContextThemeWrapper {
             }
         }
     }
-    private void licenses(){section("完整许可文本","以下保留许可原文；项目来源和中文用途说明见“关于”页。");LinearLayout g=group();for(String[] item:new String[][]{{"项目许可证（原文）","06link/LICENSE"},{"Conscrypt 第三方许可（原文）","conscrypt-NOTICE.txt"}})valueRow(g,item[0],null,"查看",()->{try{java.io.InputStream in=getAssets().open(item[1]);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))>0&&out.size()<200000)out.write(b,0,n);in.close();message(item[0],out.toString("UTF-8"));}catch(Exception e){message("读取失败",e.getMessage());}});}
+    private void licenses(){section("完整许可文本","以下保留许可原文；项目来源和中文用途说明见“关于”页。");LinearLayout g=group();for(String[] item:new String[][]{{"项目许可证（原文）","06link/LICENSE"},{"Conscrypt 第三方许可（原文）","conscrypt-NOTICE.txt"},{"LIVI 署名声明（原文）","06link/LIVI-NOTICE.txt"}})valueRow(g,item[0],null,"查看",()->{try{java.io.InputStream in=getAssets().open(item[1]);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))>0&&out.size()<200000)out.write(b,0,n);in.close();message(item[0],out.toString("UTF-8"));}catch(Exception e){message("读取失败",e.getMessage());}});}
     private void welcome(){if(host.isFinishing())return;if(openDialog!=null&&openDialog.isShowing())return;LinearLayout body=column();body.addView(text("导航与音乐，现在都在你身边。",15,ink,false));gap(body,16);body.addView(text("使用无线热点或 USB 数据线连接 iPhone。首次使用时，根据系统提示授予所需权限。",14,ink,false));gap(body,12);body.addView(text("请在停车时设置与操作。",12,muted,false));Runnable acknowledged=()->{E01NativeSettings.call(E01NativeSettings.singleton("FirstRunNotice"),"acknowledge",host);E01NativeSettings.call(host.getClass(),"showFirstRunNotice$lambda$27",host);};showDialog("欢迎使用 06Link",body,"先看看",acknowledged,"开始设置",()->{acknowledged.run();selectPage("connection");});openDialog.setCancelable(false);E01NativeSettings.field(host,"firstRunNoticeDialog",openDialog);}
     private void systemSettings(){host.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
     private void message(String title,String message){LinearLayout body=column();body.addView(text(message,14,ink,false));showDialog(title,body,null,null,"知道了",null);}

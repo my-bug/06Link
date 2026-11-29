@@ -10,6 +10,7 @@ SUITE=[
  'tests/frame_timing/run.py','tests/video_stats/run.py',
  'tests/test_e01_hotspot_reading.py','tests/hotspot_snapshot/run.py','tests/settings_timing/run.py','tests/swipe_input/run.py','tests/swipe_pacing/run.py',
  'tests/upstream_core/run.py',
+ 'tests/ultra_climate/run.py','tests/ultra_climate_source/run.py','tests/ultra_climate_bridge/run.py','tests/climate_transport/run.py',
  'tests/audio_scene/run.py','tests/audio_scene/test_hooks.py','tests/audio_scene/test_prompt_hooks.py',
  'tests/wireless_audio_handoff/run.py','tests/test_wireless_music_gap.py','tests/navigation_audio_probe/run.py','tests/navigation_voice/run.py',
  'tests/cluster_video_gate/run.py','tests/cluster_stream_lifecycle/run.py','tests/mist_layout/check_route.py','tests/mist_layout/run.py',
