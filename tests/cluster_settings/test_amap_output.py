@@ -7,9 +7,55 @@ for n in ['Probe','E01AmapOutput']:files.pop('com/shilapi/xcertplay/'+n+'.java',
 files['android/content/Context.java']=files['android/content/Context.java'].replace('public Context getApplicationContext()', 'public android.content.pm.PackageManager getPackageManager(){return new android.content.pm.PackageManager();}public Context getApplicationContext()')
 files['android/content/pm/PackageManager.java']='package android.content.pm;public class PackageManager{public static boolean missing;public static int code=21000001;public static String version="7.5.0.600082";public PackageInfo getPackageInfo(String n,int f)throws NameNotFoundException{if(missing)throw new NameNotFoundException();PackageInfo p=new PackageInfo();p.versionCode=code;p.versionName=version;return p;}public static class NameNotFoundException extends Exception{}}'
 files['com/shilapi/xcertplay/E01ClusterMode.java']='package com.shilapi.xcertplay;public class E01ClusterMode{static boolean projectionAllowed(android.content.Context c){return c.getSharedPreferences("xcertplay_airplay",0).getBoolean("cluster_map_enabled",false);}static void displayConfigured(String s){}}'
-files['com/shilapi/xcertplay/E01PrivilegedShell.java']='''package com.shilapi.xcertplay;import java.util.*;public class E01PrivilegedShell{static final List<String> commands=new ArrayList<String>();static boolean failPause,failRestore;static String process="123:1000";static Runnable afterService;static String execute(android.content.Context x,String c)throws Exception{return execute(c);}static String execute(String c)throws Exception{commands.add(c);if(c.equals("busybox id -u")){if(afterService!=null){Runnable r=afterService;afterService=null;r.run();}return "0";}if(c.contains("EXTRA_GUIDEINFO_OUTPUT 0")){if(failPause)throw new Exception("lost pause reply");return "OUTPUT_OK";}if(c.contains("EXTRA_GUIDEINFO_OUTPUT 1")){if(failRestore)throw new Exception("lost restore reply");return "OUTPUT_OK";}if(c.contains("pm list packages"))return "ABSENT";if(c.contains("busybox pidof"))return process;return "CLEAN";}}'''
+files['com/shilapi/xcertplay/E01PrivilegedShell.java']='''package com.shilapi.xcertplay;import java.util.*;public class E01PrivilegedShell{static final List<String> commands=new ArrayList<String>();static boolean failPause,failRestore;static String process="123:1000";static Runnable afterService,afterPause;static String execute(android.content.Context x,String c)throws Exception{return execute(c);}static String execute(String c)throws Exception{commands.add(c);if(c.equals("busybox id -u")){if(afterService!=null){Runnable r=afterService;afterService=null;r.run();}return "0";}if(c.contains("EXTRA_GUIDEINFO_OUTPUT 0")){if(afterPause!=null){Runnable r=afterPause;afterPause=null;r.run();}if(failPause)throw new Exception("lost pause reply");return "OUTPUT_OK";}if(c.contains("EXTRA_GUIDEINFO_OUTPUT 1")){if(failRestore)throw new Exception("lost restore reply");return "OUTPUT_OK";}if(c.contains("pm list packages"))return "ABSENT";if(c.contains("busybox pidof"))return process;return "CLEAN";}}'''
 files['com/shilapi/xcertplay/OutputProbe.java']='''package com.shilapi.xcertplay;import android.content.*;import android.os.*;public class OutputProbe{
  static int checks;static final Context c=new Context();static void ok(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}static void on(boolean v){c.getSharedPreferences("xcertplay_airplay",0).edit().putBoolean("cluster_map_enabled",v).commit();}static void later(){SystemClock.now+=4000;}static boolean pending(){return c.getSharedPreferences("06link-oem-navigation",0).getBoolean("restore_output",false);}static int count(String key){int n=0;for(String s:E01PrivilegedShell.commands)if(s.contains(key))n++;return n;}
+
+ static void manualModes(){
+    on(true);
+    android.content.pm.PackageManager.missing=false;
+    E01PrivilegedShell.commands.clear();
+    E01AmapOutput o=new E01AmapOutput();
+    ok(E01AmapOutput.pauseEnabled(c),"older installs without the setting retain the pause policy");
+    ok(E01AmapOutput.savePauseEnabled(c,false),"manual direct mode is saved");
+    o.ensure(c);
+    SystemClock.now+=31000;
+    E01PrivilegedShell.process="126:5000";
+    o.ensure(c);
+    o.finish(c);
+    ok(E01PrivilegedShell.commands.isEmpty()&&!pending(),"direct sessions do not probe, pause or restore Amap even on a process change");
+    ok(E01AmapOutput.savePauseEnabled(c,true),"user can switch back to pausing");
+    later();
+    o.ensure(c);
+    ok(count("EXTRA_GUIDEINFO_OUTPUT 0")==1&&pending(),"switch back resumes the legacy pause path");
+    ok(E01AmapOutput.savePauseEnabled(c,false),"switch active session to direct mode");
+    // Simulate process loss after persisting the choice, before restoring our previous pause.
+    o=new E01AmapOutput();
+    E01PrivilegedShell.failRestore=true;
+    o.ensure(c);
+    ok(pending()&&count("EXTRA_GUIDEINFO_OUTPUT 1")==1,"lost restoration reply keeps the saved obligation");
+    E01PrivilegedShell.failRestore=false;
+    later();
+    o.ensure(c);
+    ok(!pending()&&count("EXTRA_GUIDEINFO_OUTPUT 1")==2&&count("EXTRA_GUIDEINFO_OUTPUT 0")==1,
+        "direct mode retries the outstanding restore without sending another pause");
+    int afterRestore=E01PrivilegedShell.commands.size();
+    o.finish(c);
+    new E01AmapOutput().ensure(c);
+    ok(E01PrivilegedShell.commands.size()==afterRestore,"later disconnect or restart leaves an unowned publisher alone");
+
+    // Flip the selection while the OEM command is in flight.
+    E01AmapOutput.savePauseEnabled(c,true);
+    E01PrivilegedShell.afterPause=()->E01AmapOutput.savePauseEnabled(c,false);
+    later();
+    o.ensure(c);
+    ok(!pending()&&count("EXTRA_GUIDEINFO_OUTPUT 0")==2&&count("EXTRA_GUIDEINFO_OUTPUT 1")==3,
+        "late pause completion is balanced once under the new policy");
+    afterRestore=E01PrivilegedShell.commands.size();
+    later();
+    o.ensure(c);
+    ok(afterRestore==E01PrivilegedShell.commands.size(),"direct mode stays quiet after the in-flight restore");
+ }
  public static void main(String[]a){E01AmapOutput o=new E01AmapOutput();ok(o.finish(c)&&E01PrivilegedShell.commands.isEmpty(),"idle finish never contacts factory service or legacy cleanup without ownership");ok(!o.ensure(c)&&E01PrivilegedShell.commands.isEmpty(),"disabled ensure never changes factory output");
  on(true);later();ok(o.ensure(c)&&count("EXTRA_GUIDEINFO_OUTPUT 0")==1&&pending(),"enabled pause saves restoration ownership before sending");int n=E01PrivilegedShell.commands.size();ok(o.ensure(c)&&n==E01PrivilegedShell.commands.size(),"steady pause does not resend");on(false);ok(o.finish(c)&&count("EXTRA_GUIDEINFO_OUTPUT 1")==1&&!pending(),"disable restores exactly own prior pause");n=E01PrivilegedShell.commands.size();ok(o.finish(c)&&n==E01PrivilegedShell.commands.size(),"finished cleanup does not toggle native publisher repeatedly");
  on(true);o=new E01AmapOutput();E01PrivilegedShell.failPause=true;later();ok(!o.ensure(c)&&pending(),"lost pause reply retains ownership obligation");on(false);E01PrivilegedShell.failPause=false;E01PrivilegedShell.failRestore=true;later();ok(!o.finish(c)&&pending(),"failed restore retains saved obligation");E01PrivilegedShell.failRestore=false;later();ok(o.finish(c)&&!pending(),"restore retry clears obligation only after success");
@@ -28,6 +74,7 @@ files['com/shilapi/xcertplay/OutputProbe.java']='''package com.shilapi.xcertplay
  android.content.pm.PackageManager.code=21000001;android.content.pm.PackageManager.version="7.5.0.600082";E01PrivilegedShell.process="125:4000";o=new E01AmapOutput();later();ok(o.ensure(c)&&o.diagnosticState().contains("e01-upgrade75-json13032"),"known 7.5 upgrade remains supported");on(false);later();ok(o.finish(c),"7.5 restoration is retained");
  android.content.pm.PackageManager.missing=true;on(true);o=new E01AmapOutput();later();pauses=count("EXTRA_GUIDEINFO_OUTPUT 0");ok(o.ensure(c)&&count("EXTRA_GUIDEINFO_OUTPUT 0")==pauses&&!pending(),"actually absent OEM package allows projection without pause request");
  for(String command:E01PrivilegedShell.commands)if(command.contains("EXTRA_GUIDEINFO_OUTPUT"))ok(command.contains("com.autonavi.amapauto/com.autonavi.amapauto.adapter.internal.AmapAutoBroadcastReceiver")&&command.contains("--ei KEY_TYPE 13032"),"only verified same-package guide output receiver is called");
+ manualModes();
  System.out.println("{\\"checks_passed\\":"+checks+",\\"scope\\":\\"actual E01AmapOutput; mocked OEM shell/package/preferences and lost replies; no vehicle proof\\"}");}}
 '''
 source=ROOT/'src/e01/com/shilapi/xcertplay/E01AmapOutput.java'

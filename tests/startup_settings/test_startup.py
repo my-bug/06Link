@@ -56,7 +56,7 @@ def main():
         T=O/'tests';T.mkdir()
         production=O/'production';production.mkdir()
         source_dir=ROOT/'src/e01/com/shilapi/xcertplay'
-        sources=[source_dir/name for name in ['E01NativeSettings.java','E01OemBluetooth.java','E01HotspotControl.java','E01WiredUi.java','E01WirelessAudioHandoff.java']]
+        sources=[source_dir/name for name in ['E01NativeSettings.java','E01AmapOutput.java','E01OemBluetooth.java','E01HotspotControl.java','E01WiredUi.java','E01WirelessAudioHandoff.java']]
         cp=os.pathsep.join(map(str,[sdk,build_dir(ROOT)/'compiled',build_dir(ROOT)/'deps']))
         compiled=subprocess.run([str(J/'javac'),'-source','8','-target','8','-cp',cp,'-d',str(production)]+list(map(str,sources)),capture_output=True,text=True)
         if compiled.returncode:print(compiled.stdout,compiled.stderr)
@@ -214,6 +214,26 @@ def main():
             settings.set(key,false);
             check(!new E01NativeSettings(displayPage).bool(key,true),key+" should keep explicit off");
            }
+          }
+          {
+           Page page=fresh(false,"有线");
+           E01NativeSettings settings=new E01NativeSettings(page);
+           String key="oem_card_source_mode";
+           check(settings.string(key,"").equals("暂停原车高德"),"navigation card default changed");
+           check(!settings.bool("card_takeover", true),"existing installations must keep direct card output");
+           settings.set("card_takeover",true);
+           check(E01AmapOutput.cardTakeoverEnabled(page),"takeover selection did not reach instrument settings");
+           check(new E01NativeSettings(page).bool("card_takeover",false),"takeover selection lost on reopen");
+           check(E01AmapOutput.pauseEnabled(page),"takeover switch changed the Amap pause policy");
+           settings.set(key,"LBS 已停用");
+           check(!E01AmapOutput.pauseEnabled(page),"UI choice did not reach the publisher policy");
+           check(new E01NativeSettings(page).string(key,"").equals("LBS 已停用"),"card mode lost on reopen");
+           check(E01AmapOutput.cardTakeoverEnabled(page),"changing Amap policy changed card takeover");
+           settings.set("card_takeover",false);
+           check(!new E01NativeSettings(page).bool("card_takeover",true),"explicit takeover off lost on reopen");
+           check(!E01AmapOutput.pauseEnabled(page),"disabling takeover changed the LBS choice");
+           settings.set(key,"暂停原车高德");
+           check(E01AmapOutput.pauseEnabled(page),"restoring the default must re-enable Amap pause");
           }
           {Page portPage=fresh(false,"有线");E01NativeSettings ps=new E01NativeSettings(portPage);int starts=E01WiredPort.starts;
            check(ps.string("wired_port","").equals("扶手箱 USB"),"USB default changed");

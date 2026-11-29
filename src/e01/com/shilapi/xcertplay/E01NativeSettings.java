@@ -7,6 +7,8 @@ import java.util.*;
 
 /** UI bindings to the existing production stores. No preview settings or fake devices. */
 public final class E01NativeSettings {
+    static final String CARD_PAUSE_AMAP = "暂停原车高德";
+    static final String CARD_LBS_DISABLED = "LBS 已停用";
     final Activity host;
     final SharedPreferences ui;
     E01NativeSettings(Activity a){host=a;ui=a.getSharedPreferences("06link-native-ui",0);}
@@ -32,6 +34,7 @@ public final class E01NativeSettings {
     SharedPreferences instrument(){return host.getSharedPreferences(E01InstrumentStyle.PREFERENCES,0);}
     boolean bool(String key,boolean ignored){switch(key){
         case "cluster":return (Boolean)load("ClusterMapEnabled");
+        case "card_takeover":return E01AmapOutput.cardTakeoverEnabled(host);
         case "auto_start_on_boot":return (Boolean)load("AutoStartOnBoot");
         case "auto_connect":return (Boolean)call(singleton("DiPlayPreferences"),"autoConnect",host);
         case "location":return (Boolean)load("LocationReportingEnabled");
@@ -55,6 +58,7 @@ public final class E01NativeSettings {
         case "phone":return E01OemBluetooth.selectedPhoneName(host);
         case "ssid":String ssid=E01HotspotSettings.customName(host);if(ssid!=null)return ssid;ssid=String.valueOf(load("ManualHotspotSsid"));return ssid.isEmpty()?"06Link":ssid;
         case "password":String pass=host.getSharedPreferences("free_auto_hotspot_name",0).getString("password",null);return pass!=null?pass:load("ManualHotspotPassphrase").toString();
+        case "oem_card_source_mode":return E01AmapOutput.pauseEnabled(host) ? CARD_PAUSE_AMAP : CARD_LBS_DISABLED;
         case "layout":return E01InstrumentStyle.label(E01InstrumentStyle.selected(host));
         case "text_color":return E01InstrumentTextColor.label(host);
         case "map_size":int scale=(Integer)load("ClusterMapScalePercent");return scale==100?"标准":scale==83?"较大":scale==67?"最大":scale+"%";
@@ -85,6 +89,12 @@ public final class E01NativeSettings {
         case "tracks":ok=E01WheelKeys.setEnabled(host,(Boolean)v);break;
         case "play":ok=E01WheelKeys.setPlayPauseEnabled(host,(Boolean)v);break;
         case "siri":ok=E01SiriKey.setEnabled(host,(Boolean)v);break;
+        case "card_takeover":ok = E01AmapOutput.saveCardTakeoverEnabled(host, (Boolean)v);break;
+        case "oem_card_source_mode":
+            if (!CARD_PAUSE_AMAP.equals(v) && !CARD_LBS_DISABLED.equals(v))
+                throw new IllegalArgumentException(key);
+            ok = E01AmapOutput.savePauseEnabled(host, CARD_PAUSE_AMAP.equals(v));
+            break;
         case "layout":ok=instrument().edit().putString("layout",E01InstrumentStyle.fromLabel(String.valueOf(v))).commit();break;
         case "text_color":ok=E01InstrumentTextColor.save(host,(String)v);break;
         case "map_size":save("ClusterMapScalePercent",v.equals("标准")?100:v.equals("较大")?83:67);break;

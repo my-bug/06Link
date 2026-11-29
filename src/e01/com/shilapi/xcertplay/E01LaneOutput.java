@@ -19,21 +19,26 @@ final class E01LaneOutput {
     boolean mapped() { return mapped; }
     boolean touched() { return touched; }
 
+    int[] mappedIcons(E01LaneState.Snapshot selected) {
+        int[] icons = new int[selected.count()];
+        for (int i = 0; i < icons.length; i++) {
+            E01LaneState.Lane lane = selected.lane(i);
+            icons[i] = mapping.icon(lane.status, lane.highlight, lane.angles());
+            if (icons[i] < 0 || icons[i] >= 0x54) return new int[0];
+        }
+        return icons;
+    }
+
     void update(E01LaneState.Snapshot requested, boolean live, boolean owned, boolean suspended, long now) {
         if (suspended) return;
         if ((!live || !owned) && !touched) return;
         E01LaneState.Snapshot selected = live && owned ? requested : E01LaneState.HIDDEN;
-        int[] icons = new int[selected.count()];
+        int[] icons = mappedIcons(selected);
         boolean valid = icons.length > 0;
-        for (int i = 0; i < icons.length; i++) {
-            E01LaneState.Lane lane = selected.lane(i);
-            icons[i] = mapping.icon(lane.status, lane.highlight, lane.angles());
-            valid &= icons[i] >= 0 && icons[i] < 0x54;
-        }
         mapped = valid;
-        byte[][] packets = packets(valid ? icons : new int[0]);
+        byte[][] packets = packets(icons);
         String intent = "[车道诊断] 输出 event=" + selected.eventIndex + " lanes=" + selected.count()
-            + " mapped=" + valid + " reason=" + (valid ? "verified-icons" : icons.length > 0 ? "unsupported-icons" : "hidden");
+            + " mapped=" + valid + " reason=" + (valid ? "verified-icons" : selected.count() > 0 ? "unsupported-icons" : "hidden");
         if (!intent.equals(lastNote)) { lastNote = intent; sink.note(intent); }
         // A changed event or hide request must not inherit the previous event's retry delay.
         if (!Arrays.deepEquals(pending, packets)) { pending = packets; failures = 0; retryAt = 0; }

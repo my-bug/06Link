@@ -45,7 +45,7 @@ def main():
         cp = os.pathsep.join(map(str, dependencies))
         subprocess.run([str(java / "javac"), "-source", "8", "-target", "8", "-cp", cp,
                         "-d", str(production), str(source / "E01HotspotSnapshot.java"),
-                        str(source / "E01NativeSettings.java")], check=True)
+                        str(source / "E01NativeSettings.java"), str(source / "E01AmapOutput.java")], check=True)
         def write(path, content):
             file = stubs / path
             file.parent.mkdir(parents=True, exist_ok=True)

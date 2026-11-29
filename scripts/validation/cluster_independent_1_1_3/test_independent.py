@@ -10,11 +10,20 @@ files['android/os/Build.java']='package android.os;public class Build{public sta
 files['android/view/Display.java']='package android.view;public class Display{public int id=1;public int getDisplayId(){return id;}}'
 files['android/app/Presentation.java']='package android.app;public class Presentation{public final android.view.Display display=new android.view.Display();public android.view.Display getDisplay(){return display;}public android.content.Context getContext(){return new android.content.Context();}}'
 files['com/shilapi/xcertplay/E01AmapOutput.java']='''package com.shilapi.xcertplay;final class E01AmapOutput{
+static boolean cardTakeover;
+static boolean cardTakeoverEnabled(android.content.Context context){return cardTakeover;}
 static int repairs,ensures,finishes;static boolean held=true,restore=true,block;static java.util.concurrent.CountDownLatch entered=new java.util.concurrent.CountDownLatch(1),release=new java.util.concurrent.CountDownLatch(1);
 String repairAccess(android.content.Context c){repairs++;return "REPAIR";}
 boolean ensure(android.content.Context c){ensures++;if(block){entered.countDown();try{release.await();}catch(InterruptedException e){Thread.currentThread().interrupt();}}return held;}
 boolean finish(android.content.Context c){finishes++;return restore;}
 String accessMessage(android.content.Context c,boolean ask){return "";}}'''
+files['com/shilapi/xcertplay/E01IpkCard.java']='''package com.shilapi.xcertplay;
+final class E01IpkCard {
+ boolean update(android.content.Context c,byte[][] data,int revision,int[] lanes,long now){throw new AssertionError("IPK unexpectedly enabled");}
+ boolean close(){return true;}
+ boolean owned(){return false;}
+ void invalidate(){}
+}'''
 files['com/shilapi/xcertplay/E01AmapCompatibility.java']='package com.shilapi.xcertplay;class E01AmapCompatibility {static void start(){}}'
 files['com/shilapi/xcertplay/E01ClusterIntro.java']='package com.shilapi.xcertplay;class E01ClusterIntro {static void connected(){}static void opened(){}static void ended(){}}'
 files['com/shilapi/xcertplay/E01MusicCard.java']='package com.shilapi.xcertplay;final class E01MusicCard{static void onFrame(com.shilapi.xcertplay.iap2.wire.Iap2Frame f){}static void clear(){}}'

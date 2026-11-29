@@ -15,7 +15,7 @@ SUITE=[
  'tests/wireless_audio_handoff/run.py','tests/test_wireless_music_gap.py','tests/navigation_audio_probe/run.py','tests/navigation_voice/run.py',
  'tests/cluster_video_gate/run.py','tests/cluster_stream_lifecycle/run.py','tests/mist_layout/check_route.py','tests/mist_layout/run.py',
  'tests/cluster_settings/test_cluster.py','tests/cluster_settings/test_text_color.py','tests/cluster_settings/test_mist_intro.py','tests/cluster_settings/test_power_recovery.py',
- 'tests/cluster_settings/test_amap_output.py','tests/cluster_settings/test_publisher_lifecycle.py',
+ 'tests/cluster_settings/test_amap_output.py','tests/cluster_settings/test_ipk_card.py','tests/cluster_settings/test_publisher_lifecycle.py',
  'tests/lane_capability/test_lane_capability.py','tests/cluster_settings/test_lane_integration.py','tests/lane_icons/test_lane_icons.py',
  'tests/direct_oes/run_checks.py','tests/video_visibility/run_checks.py','tests/frame_rate/run.py',
  'tests/connection_diagnostics/run.py','tests/ingress_evidence/run_tests.py','tests/test_wired_port.py',

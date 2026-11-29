@@ -48,6 +48,7 @@ public final class E01ClusterMode {
     private static ScheduledExecutorService worker;
     private static int generation;
     private static boolean connected;
+    private static boolean cardTakeover; // Chosen at the start of a CarPlay session.
     private static boolean powerSuspended, powerResetRequested;
     private static long powerEventSequence;
     private static boolean powerRecoveryPending;
@@ -150,6 +151,8 @@ public final class E01ClusterMode {
     private static final long RECOVERY_MS = 30000;
     private static final long SETTLE_MS = 1000;
     private static final E01AmapOutput amapOutput = new E01AmapOutput();
+    private static final E01IpkCard ipkCard = new E01IpkCard();
+    private static boolean ipkCardInUse; // Includes an asynchronous bind awaiting its callback.
     private static String textColorFailure = "";
     private static final E01InstrumentTextColor textColor = new E01InstrumentTextColor(new E01InstrumentTextColor.Output() {
         public boolean send(int mode, boolean restoring) {
@@ -182,6 +185,7 @@ public final class E01ClusterMode {
             ensureWorker();
             if (!connected) {
                 connected = true; generation++;
+                cardTakeover = E01AmapOutput.cardTakeoverEnabled(context);
                 if (projectionEnabled && laneDiagnostic == null) laneDiagnostic = E01LaneCapability.newDiagnostic();
                 if (projectionEnabled) E01ClusterIntro.connected();
                 event("CarPlay session active");
@@ -321,8 +325,8 @@ public final class E01ClusterMode {
     private static void tick() {
         try { tickOutput(); }
         finally {
-            try { tickLaneOutput(); }
-            catch (RuntimeException error) { event("[车道诊断] 输出 failure=" + error.getClass().getSimpleName()); }
+            try { tickCardAndLaneOutput(); }
+            catch (RuntimeException error) { event("[仪表卡片] 路口或车道输出失败 " + error.getClass().getSimpleName()); }
             // Independent optional output: never participates in navigation initialization,
             // map-open success, intro visibility, or navigation recovery failure counters.
             Context c; boolean live, owned, suspended;
@@ -343,12 +347,15 @@ public final class E01ClusterMode {
         }
     }
 
-    /** Lane changes never alter normal TBT revisions or the map/card lifecycle. */
-    private static void tickLaneOutput() {
+    /** Publish lane-only packets or an OEM card snapshot after the map lifecycle has run. */
+    private static void tickCardAndLaneOutput() {
         E01LaneState.Snapshot snapshot;
-        boolean live, owned, suspended;
+        Context c;
+        boolean live, owned, suspended, useIpk;
         synchronized (lock) {
             refreshProjectionLocked(); refreshLaneGenerationLocked();
+            c = context;
+            useIpk = cardTakeover;
             laneOutputToken = generation;
             if (laneOutputGeneration != generation) {
                 laneOutput.invalidated(); laneOutputGeneration = generation;
@@ -358,8 +365,21 @@ public final class E01ClusterMode {
             live = initialized && !closing && current(outputGeneration, false);
             snapshot = laneState.snapshot();
         }
-        laneOutput.update(snapshot, live, owned, suspended, android.os.SystemClock.elapsedRealtime());
-        synchronized (lock) { if (laneDiagnostic != null) laneDiagnostic.setMapped(laneOutput.mapped()); }
+        long now = android.os.SystemClock.elapsedRealtime();
+        boolean mapped;
+        if (useIpk && live && owned && !suspended) {
+            // An OEM model includes the lane row. Let IPKServer publish the whole snapshot.
+            // Finish any direct lane cleanup left by a quick reconnect before handing it over.
+            if (laneOutput.touched()) laneOutput.update(E01LaneState.HIDDEN, false, false, false, now);
+            if (laneOutput.touched() || !current(laneOutputToken, false)) return;
+            int[] icons = laneOutput.mappedIcons(snapshot);
+            ipkCardInUse = true;
+            mapped = ipkCard.update(c, sent, sentRevision, icons, now) && icons.length > 0;
+        } else {
+            laneOutput.update(snapshot, live, owned, suspended, now);
+            mapped = laneOutput.mapped();
+        }
+        synchronized (lock) { if (laneDiagnostic != null) laneDiagnostic.setMapped(mapped); }
     }
 
     private static void tickOutput() {
@@ -367,7 +387,7 @@ public final class E01ClusterMode {
         BydAppleManeuver m;
         Context c;
         int token;
-        boolean wanted, stream, suspended;
+        boolean wanted, stream, suspended, useIpk;
         Context registrationContext;
         synchronized (lock) { registrationContext = context; }
         instrumentPower.ensureRegistered(registrationContext, android.os.SystemClock.elapsedRealtime());
@@ -378,13 +398,14 @@ public final class E01ClusterMode {
                 // readiness; keep cleanup obligations if Stop/disable races with power restoration.
                 initialized = false; opened = false;
                 textColor.invalidated();
+                ipkCard.invalidate();
                 sent = null; sentRevision = -1; lastTbtAt = 0; readyAt = 0;
                 failures = 0; retryAt = 0; closing = false; lastFailure = "";
                 outputGeneration = generation; powerResetRequested = false;
                 powerRecoveryPending = true;
             }
             suspended = powerSuspended;
-            token = generation; c = context;
+            token = generation; c = context; useIpk = cardTakeover;
             m = connected ? route.currentApple() : null;
             stream = projectionEnabled && connected && !active.isEmpty();
             wanted = projectionEnabled && connected && (initialized || !visible.isEmpty() || powerRecoveryPending);
@@ -396,13 +417,13 @@ public final class E01ClusterMode {
         String state = "session=" + connectedSnapshot() + " window=" + wanted + " stream=" + stream + " realTbt=" + (m != null);
         if (!state.equals(lastState)) { event(state); lastState = state; }
         long now = System.nanoTime() / 1000000;
-        if (outputGeneration != token || !wanted || closing) {
+        if (outputGeneration != token || !wanted || closing || (!useIpk && ipkCardInUse)) {
             if (!closing || outputGeneration != token || !wanted) cardDiagnostic.closing(!projectionAllowed(c) ? E01CardDiagnostic.CLOSE_DISABLED
                 : !connectedSnapshot() ? E01CardDiagnostic.CLOSE_SESSION
                 : outputGeneration != token ? E01CardDiagnostic.CLOSE_GENERATION : E01CardDiagnostic.CLOSE_WINDOW);
             closing = true;
             if (outputGeneration != token) { failures = 0; retryAt = 0; outputGeneration = token; }
-            boolean clean = !(navTouched || mapTouched || coverHidden);
+            boolean clean = !(navTouched || mapTouched || coverHidden || ipkCardInUse);
             if (!clean && now >= retryAt) {
                 clean = cleanup(c);
                 if (!clean) failed(now, "close");
@@ -448,12 +469,14 @@ public final class E01ClusterMode {
             }
         }
         if (!initialized) {
+            boolean directGuidance = !useIpk && m != null;
             boolean ok = sendCurrent(token, 0x76b, new byte[]{15, 0});
             ok = sendCurrent(token, 0x76b, new byte[]{6, 1}) & ok;
             ok = sendCurrent(token, 0x76c, mode(1, 1)) & ok;
-            ok = sendTbt(token, packets) & ok;
-            cardDiagnostic.group(true, ok, m != null ? E01CardDiagnostic.GUIDE_COMPLETE
-                : partial ? E01CardDiagnostic.GUIDE_PARTIAL : E01CardDiagnostic.GUIDE_NONE, endPending);
+            // The tested cold-start sequence also needs a source marker before the map switch.
+            ok = sendTbt(token, useIpk ? E01TbtPackets.bootstrap() : packets) & ok;
+            cardDiagnostic.group(true, ok, directGuidance ? E01CardDiagnostic.GUIDE_COMPLETE
+                : !useIpk && partial ? E01CardDiagnostic.GUIDE_PARTIAL : E01CardDiagnostic.GUIDE_NONE, endPending);
             if (!ok) { failed(now, "initialize"); return; }
             if (!current(token, false)) return;
             if (!album(c, false)) { failed(now, "cover"); return; }
@@ -463,17 +486,19 @@ public final class E01ClusterMode {
                 powerRecoveryPending = false;
                 event("[仪表电源] restore initialized; waiting-for-map-open");
             }
-            event("Initialization accepted, source=" + (m == null ? "channel/source marker" : "real TBT") + "; settle=1000ms");
+            event("Initialization accepted, source=" + (directGuidance ? "real TBT" : "channel/source marker") + "; settle=1000ms");
         } else if ((phoneRevision != sentRevision || !Arrays.deepEquals(sent, packets))
                 && (now - lastTbtAt >= 1000 || guidanceChanged(sent, packets))) {
             // A real phone revision refreshes all content, even if unchanged locally:
             // another publisher may have overwritten it. No new data => no timer-only redraw.
             // Navigation-state06 is never a content update. The OEM end-marker0f=0
             // travels with a fresh valid content group; it does not open a map/window.
-            boolean updated = sendContent(token, packets);
-            cardDiagnostic.group(false, updated, m != null ? E01CardDiagnostic.GUIDE_COMPLETE
-                : partial ? E01CardDiagnostic.GUIDE_PARTIAL : E01CardDiagnostic.GUIDE_NONE, endPending);
-            if (!updated) { failed(now, "update"); return; }
+            if (!useIpk) {
+                boolean updated = sendContent(token, packets);
+                cardDiagnostic.group(false, updated, m != null ? E01CardDiagnostic.GUIDE_COMPLETE
+                    : partial ? E01CardDiagnostic.GUIDE_PARTIAL : E01CardDiagnostic.GUIDE_NONE, endPending);
+                if (!updated) { failed(now, "update"); return; }
+            }
             sent = packets; sentRevision = phoneRevision; lastTbtAt = now; failures = 0; retryAt = 0;
             event("TBT updated, source=" + (m != null ? "real navigation" : partial ? "real route TLV snapshot" : "channel/source marker"));
         }
@@ -505,6 +530,10 @@ public final class E01ClusterMode {
         // Release each owned output independently. A later card failure must not re-close
         // a map or restore an album already handed back to the factory publisher.
         if (mapTouched && send(0x75d, mode(0x4a, 2))) mapTouched = false;
+        if (ipkCardInUse) {
+            synchronized (lock) { if (powerSuspended || powerResetRequested) return false; }
+            if (ipkCard.close()) ipkCardInUse = false;
+        }
         if (navTouched) {
             boolean ok = true;
             for (byte[] packet : new byte[][] {
@@ -516,7 +545,7 @@ public final class E01ClusterMode {
             if (ok) navTouched = false;
         }
         if (coverHidden && album(c, true)) coverHidden = false;
-        boolean clean = !(navTouched || mapTouched || coverHidden);
+        boolean clean = !(navTouched || mapTouched || coverHidden || ipkCardInUse);
         if (clean) event("Navigation/map closed; album restored");
         return clean;
     }

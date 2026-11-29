@@ -8,6 +8,8 @@ import android.os.SystemClock;
 /** Direct OEM navigation-output control. No ADB, lease, heartbeat or detached process. */
 final class E01AmapOutput {
     private static final String PREF = "06link-oem-navigation";
+    private static final String PAUSE_GUIDANCE = "pause_oem_guidance";
+    private static final String CARD_TAKEOVER = "card_takeover";
     private static final String RESTORE = "restore_output";
     private static final String RECEIVER = "com.autonavi.amapauto/com.autonavi.amapauto.adapter.internal.AmapAutoBroadcastReceiver";
     private Context commandContext;
@@ -40,7 +42,31 @@ final class E01AmapOutput {
         + "case \"$start\" in ''|*[!0-9]*) echo UNKNOWN; exit;; esac; out=\"$out $p:$start\"; done; "
         + "if [ -n \"$out\" ]; then printf '%s\\n' \"$out\" | busybox tr ' ' '\\n' | busybox sort; else echo NONE; fi";
 
+    static boolean cardTakeoverEnabled(Context context) {
+        return preferences(context).getBoolean(CARD_TAKEOVER, false);
+    }
+
+    static boolean saveCardTakeoverEnabled(Context context, boolean enabled) {
+        return preferences(context).edit().putBoolean(CARD_TAKEOVER, enabled).commit();
+    }
+
+    static boolean pauseEnabled(Context context) {
+        return preferences(context).getBoolean(PAUSE_GUIDANCE, true);
+    }
+
+    static boolean savePauseEnabled(Context context, boolean enabled) {
+        return preferences(context).edit().putBoolean(PAUSE_GUIDANCE, enabled).commit();
+    }
+
     synchronized boolean ensure(Context context) {
+        // Direct CarPlay output only owes a restore if we paused Amap earlier.
+        if (!pauseEnabled(context)) return finish(context);
+        boolean ready = ensurePaused(context);
+        // The driver can change modes while an OEM command is in flight.
+        return pauseEnabled(context) ? ready : finish(context);
+    }
+
+    private boolean ensurePaused(Context context) {
         bindCommandContext(context);
         if (!E01ClusterMode.projectionAllowed(context)) return false;
         if (paused) { checkPublisherProcess(context); return true; }
@@ -62,7 +88,7 @@ final class E01AmapOutput {
                 note("state=bypass package=absent; no pause broadcast sent");
                 return true;
             }
-            if (!E01ClusterMode.projectionAllowed(context)) return false;
+            if (!E01ClusterMode.projectionAllowed(context) || !pauseEnabled(context)) return false;
             phase = "save-restore-obligation";
             if (!preferences(context).edit().putBoolean(RESTORE, true).commit())
                 throw new OutputFailure("restore_obligation_save_failed");
@@ -208,7 +234,7 @@ final class E01AmapOutput {
         commandContext = app != null ? app : c;
     }
 
-    private SharedPreferences preferences(Context context) { return context.getSharedPreferences(PREF, 0); }
+    private static SharedPreferences preferences(Context context) { return context.getSharedPreferences(PREF, 0); }
     /** Pure memory snapshot for bounded diagnostic summaries; no service or disk access. */
     String diagnosticState() { return diagnosticSnapshot; }
     private void updateSnapshot() {
@@ -254,7 +280,7 @@ final class E01AmapOutput {
             if (!publisherPresent(context)) {
                 processNote("state=package-absent-after-identity-change; no broadcast"); return;
             }
-            if (!E01ClusterMode.projectionAllowed(context)) return;
+            if (!E01ClusterMode.projectionAllowed(context) || !pauseEnabled(context)) return;
             phase = "restart-pause-dispatch";
             setOutput(false);
             processIdentity = observed; lastFailure = ""; phase = "pause-dispatched";

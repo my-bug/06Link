@@ -185,6 +185,7 @@ public final class E01NativeUi extends android.view.ContextThemeWrapper {
         if(key.equals("appearance"))return "外观已切换";
         if(key.equals("rotation"))return "屏幕方向已保存";
         if(key.equals("default_connection"))return value.equals("每次选择")?"启动时手动选择连接方式":getBool("auto_connect",false)?"默认方式已保存，下次启动生效":"默认方式已保存，开启启动自动连接后自动连接";
+        if(key.equals("oem_card_source_mode"))return "已选择「"+value+"」";
         if(key.equals("wired_port"))return "接口已保存，下次有线连接生效";
         if(key.equals("current"))return "电流档位已保存，下次有线连接生效";
         return "已选择"+value+"，重新连接后生效";
@@ -288,7 +289,19 @@ public final class E01NativeUi extends android.view.ContextThemeWrapper {
     private void displayMore(){section("布局",null);LinearLayout g=group();choice(g,"驾驶位","driver","左侧",new String[]{"左侧","右侧"},null);valueRow(g,"屏幕方向",null,getValue("rotation","自动"),()->choose("屏幕方向","rotation","自动",new String[]{"自动","0°","90°","180°","270°"},null));toggle(g,"隐藏系统栏","immersive",true,null);section("视频",null);g=group();toggle(g,"高效视频 HEVC","hevc",false,"需要设备支持，重新连接后生效");}
     private void audioSettings(){section("声音","音乐、导航、语音和通话使用各自的原车声道。");LinearLayout g=group();valueRow(g,"原车声道",null,"查看",()->navigate("audio-routes"));if(!E01AudioRoute.supported())toggle(g,"音频焦点","audio_focus",true,"重新连接后生效");choice(g,"音乐缓冲","buffer","标准",new String[]{"最低","标准","较大"},null);toggle(g,"有线导航高清语音","wired_navigation_hd",false,"改善播报沉闷，重新连接后生效");section("方向盘按键",null);g=group();toggle(g,"上下首切换","tracks",true,null);toggle(g,"播放 / 暂停","play",true,null);toggle(g,"语音键唤起 Siri","siri",false,null);}
     private void audioRoutes(){section("音频路由",E01AudioRoute.supported()?"音量由原车控制，06Link 不联动调整手机音量。":"当前设备使用 Android 音频通道；原车声道需在 E01 车机生效。");LinearLayout g=group();String[] labels={"音乐","导航播报","Siri / 语音助手","通话"},keys={"MEDIA","NAVIGATION","ASSISTANT","PHONE"};for(int i=0;i<labels.length;i++)valueRow(g,labels[i],null,E01AudioRoute.supported()?"原厂声道 "+E01AudioRoute.stream(keys[i]):"系统管理",null);valueRow(g,"来电铃声",null,"原车管理",null);valueRow(g,"系统提示音",null,"原车管理",null);}
-    private void vehicleSettings(){section("原车蓝牙",null);LinearLayout g=group();valueRow(g,"原车蓝牙组件","安装开机兼容或恢复备份组件","查看",()->navigate("components"));section("仪表兼容",null);g=group();valueRow(g,"原厂路口卡片","连接时暂停原厂导航信息，断开后恢复","自动管理",null);section("定位",null);g=group();toggle(g,"使用车机定位","location",false,"重连后记录3分钟，结果见日志");}
+    private void vehicleSettings(){
+        section("原车蓝牙",null);
+        valueRow(group(),"原车蓝牙组件","安装开机兼容或恢复备份组件","查看",()->navigate("components"));
+        section("仪表兼容",null);
+        LinearLayout card = group();
+        toggle(card,"卡片接管","card_takeover",false,
+                "开启后由原厂仪表服务显示 CarPlay 路口指引。关闭后沿用原有显示方式。重连后生效。");
+        choice(card,"原厂路口卡片","oem_card_source_mode",E01NativeSettings.CARD_PAUSE_AMAP,
+                new String[]{E01NativeSettings.CARD_PAUSE_AMAP,E01NativeSettings.CARD_LBS_DISABLED},
+                "默认在投屏时暂停原车高德的路口信息。已在车机系统停用 LBSNavi 时，选「LBS 已停用」。");
+        section("定位",null);
+        toggle(group(),"使用车机定位","location",false,"重连后记录3分钟，结果见日志");
+    }
     private void components(){section("组件状态",null);LinearLayout g=group();E01OemBluetooth.settings(host,g);styleExisting(g);}
     private String version(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "06Link";}}
     private void about(){
